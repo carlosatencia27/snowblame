@@ -1,0 +1,32 @@
+# Copia este archivo como snowblame.toml. Todo es opcional salvo el alcance (`warehouses`).
+# Precedencia: CLI > variables de entorno (SNOWBLAME_*) > este archivo > valores por defecto.
+
+warehouses = ["BI_WH", "ETL_*"]              # alcance; acepta globs
+# credit_price_usd = 3.0                     # tu precio por crédito; sin esto no se muestra USD
+fail_on = ["error"]                          # none | note | warning | error | SB001...
+disabled_rules = []                          # p. ej. ["SB007"]
+team_keys = ["team", "owner", "squad", "team_name"]  # claves que se buscan en QUERY_TAG y comentarios
+
+[thresholds]                                 # súbelos si hay mucho ruido
+min_credits = 1.0                            # nada por debajo de esto genera hallazgos
+pruning_min_partitions = 1000
+pruning_ratio = 0.8
+spill_gib = 1.0
+failure_min = 3
+failure_ratio = 0.2
+chatty_per_day = 200
+idle_pct = 40.0
+
+# [credits_per_hour]                         # solo si tus warehouses no son estándar Gen1
+# "Medium" = 5.4
+
+# Reglas de dueño: gana la primera que coincide. Dentro de `match`, todas las claves deben cumplirse;
+# una lista significa "cualquiera de estas". Claves: user, role, warehouse, database, schema, app,
+# dbt_node, dag_id, query_tag.
+[[teams]]
+team = "finance"
+match = { dbt_node = "model.finance.*" }
+
+[[teams]]
+team = "marketing"
+match = { user = ["SVC_LOOKER_MKT", "SVC_HUBSPOT"], role = "REPORTER" }

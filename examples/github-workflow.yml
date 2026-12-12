@@ -1,0 +1,53 @@
+# Cópialo a .github/workflows/snowblame.yml
+# Cada lunes: compara las dos últimas semanas, avisa en Slack (si existe el secreto SLACK_WEBHOOK_URL),
+# publica el reporte y falla si más del 10% del gasto no tiene dueño.
+name: snowblame
+on:
+  schedule: [{ cron: "0 12 * * 1" }]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blame:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ".[snowflake]"
+      - name: Perfil de Snowflake (desde un secreto del repositorio)
+        env:
+          CONNECTIONS_TOML: ${{ secrets.SNOWFLAKE_CONNECTIONS_TOML }}
+        run: |
+          install -d -m 700 ~/.snowflake
+          (umask 077 && printf '%s' "$CONNECTIONS_TOML" > ~/.snowflake/connections.toml)
+      - name: Descargar (solo lectura, con tope de costo)
+        run: |
+          pull() {
+            snowblame --audit-log audit.jsonl pull \
+              --profile ci --region AWS_US_EAST_1 \
+              --warehouse BI_WH --warehouse ETL_WH --run-warehouse ADMIN_XS_WH \
+              --start-date "$2" --end-date "$3" --out-dir "$1" \
+              --max-credits 0.5 --execute --yes
+          }
+          day() { date -u -d "$1" +%F; }
+          pull previous "$(day '-15 days')" "$(day '-8 days')"
+          pull current "$(day '-8 days')" "$(day '-1 day')"
+      - name: Avisar en Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then exit 0; fi
+          snowblame diff previous current --warehouse BI_WH --warehouse ETL_WH \
+            --base-days 7 --new-days 7 --format slack --out slack.json --fail-on none
+          curl -fsS -H 'Content-Type: application/json' --data @slack.json "$SLACK_WEBHOOK_URL"
+      - name: Analizar
+        run: |
+          snowblame scan current --warehouse BI_WH --warehouse ETL_WH \
+            --format html --out report.html --pretty \
+            --fail-on none --max-orphan-pct 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: snowblame, path: "report.html\naudit.jsonl" }

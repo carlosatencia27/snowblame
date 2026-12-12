@@ -1,0 +1,47 @@
+# Pruebas del propio snowblame. No necesita secretos ni Snowflake.
+name: ci
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: mypy src
+      - run: python -m build
+      - run: twine check dist/*
+      - name: El demo debe terminar con hallazgos (exit 2)
+        shell: bash
+        run: |
+          set +e
+          snowblame demo --format sarif --out demo.sarif
+          test $? -eq 2
+      - run: docker build -t snowblame .
+      - run: docker run --rm snowblame --version

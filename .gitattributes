@@ -1,0 +1,3 @@
+# Saltos de línea LF en todos los sistemas: el CSV de pruebas trae texto de varias líneas
+# y el Makefile no tolera CRLF. Sin esto, Windows con core.autocrlf=true rompe las pruebas.
+* text=auto eol=lf

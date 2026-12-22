@@ -196,3 +196,7 @@ Python 3.11 y 3.13.
 2. Revisa que el nombre siga libre: `pip index versions snowblame` debe decir que no existe.
 3. `python -m build` y luego `twine upload dist/*` (pide el token; no lo guardes en archivos).
 4. Desde ese momento sí funciona `pip install snowblame`, y el aviso de arriba ya no aplica.
+
+---
+
+**Created By: Carlos Atencia**
